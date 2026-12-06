@@ -19,6 +19,11 @@
   <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/agentfirsthq/statsmcp"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
 </p>
 
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo-poster.png" alt="statsmcp dashboard: overview with funnel flow, drop-off breakdown and top events" width="900"></a><br>
+  <sub><a href="docs/demo.mp4">Watch the dashboard tour</a> (demo data, 2560×1440)</sub>
+</p>
+
 ## Why statsmcp
 
 An indie app with a few hundred users needs the same answers as a big one: who comes back, where people
