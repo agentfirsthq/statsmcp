@@ -6,10 +6,10 @@
 
 Point the PostHog SDK in your iOS, Android, React Native, Flutter, web or Node app at your Worker, then ask Claude Code, Cursor or Codex: "Where do people drop off in onboarding?"
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.webp">
-  <img src="docs/screenshots/overview-light.webp" alt="Overview: active, new and returning users, the main funnel with where people stopped, and what they do">
-</picture>
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo-poster.png" alt="statsmcp dashboard: overview with funnel flow, drop-off breakdown and top events" width="900"></a><br>
+  <sub><a href="docs/demo.mp4">Watch the dashboard tour</a> (demo data, 2560×1440)</sub>
+</p>
 
 - **Your apps keep the PostHog SDK.** iOS, Android, React Native, Flutter, web and Node send to statsmcp unchanged once their host points at your Worker. Moving back to PostHog is the same one-line change.
 - **Ask your agent.** "How many people finished onboarding last week, and how many of them came back?" Claude Code asks statsmcp over MCP and gets numbers, not a link to a chart.
@@ -102,7 +102,7 @@ your browser and goes only to `/api` on your Worker.
   </tr>
 </table>
 
-The screenshots use demo data from `scripts/seed.ts`. There is also a [video tour of the dashboard](docs/demo.mp4).
+The screenshots use demo data from `scripts/seed.ts`.
 
 ## Deploy
 
