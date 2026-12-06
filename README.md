@@ -1,8 +1,10 @@
-# statsmcp
+# statsmcp: self-hosted PostHog alternative on Cloudflare Workers
 
 [![CI](https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml/badge.svg)](https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![PostHog SDK compatible](https://img.shields.io/badge/ingest-PostHog%20SDK-blue) ![MCP: 9 tools](https://img.shields.io/badge/MCP-9%20tools-blue)
 
-**Product analytics for your apps, on your own Cloudflare.** Keep the official PostHog SDKs, point them at one Cloudflare Worker, and ask Claude Code, Cursor or Codex about users, funnels and retention over MCP, or open the built-in dashboard. One Worker, one D1 database.
+**statsmcp is a free, open-source, self-hosted PostHog alternative and analytics MCP server for indie iOS, Android and web apps.** It runs on your own Cloudflare account: one Worker accepts events from the official PostHog SDKs, stores them in D1 and answers questions about active users, funnels and retention through 9 MCP tools and a built-in dashboard. The $5 Workers Paid plan handles up to 12 million events a month and keeps about 30 million.
+
+Point the PostHog SDK in your iOS, Android, React Native, Flutter, web or Node app at your Worker, then ask Claude Code, Cursor or Codex: "Where do people drop off in onboarding?"
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.webp">
@@ -13,14 +15,15 @@
 - **Ask your agent.** "How many people finished onboarding last week, and how many of them came back?" Claude Code asks statsmcp over MCP and gets numbers, not a link to a chart.
 - **Or look.** The dashboard on the same Worker shows where people drop off, who comes back and what each of them did.
 - **Your data stays in your account.** One D1 database, no IP addresses stored, nothing sent anywhere else.
-- **It costs nothing extra.** A few hundred users fit in the free plan; the $5 Workers Paid plan covers tens of thousands.
+- **It costs $0 to $5 a month.** The Workers free plan holds about 1.5 million events, a few months for a few hundred users. The $5 Workers Paid plan holds about 30 million.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agentfirsthq/statsmcp)
 
-An indie app with a few hundred users needs the same answers as a big one: who comes back, where people drop off, which feature nobody uses. PostHog answers them well, but sends your users' events to a third party and comes with a product you have to learn. statsmcp keeps the part that matters for small apps.
+An indie app with a few hundred users needs the same answers as a big one: who comes back, where people drop off, which feature nobody uses. PostHog answers them well, but its Cloud keeps your users' events on PostHog's servers, and its self-hosted version needs a 4 vCPU, 16 GB RAM machine and is officially unsupported. statsmcp keeps the part that matters for small apps and runs on infrastructure you already have.
 
 ## Contents
 
+- [statsmcp vs PostHog](#statsmcp-vs-posthog)
 - [What you get](#what-you-get)
 - [Dashboard](#dashboard)
 - [Deploy](#deploy)
@@ -30,6 +33,25 @@ An indie app with a few hundred users needs the same answers as a big one: who c
 - [SQL recipes](#sql-recipes)
 - [Cost and limits](#cost)
 - [Development](#development)
+- [FAQ](#faq)
+
+## statsmcp vs PostHog
+
+statsmcp is not a full PostHog replacement. It covers product analytics: events, users, funnels, retention and breakdowns. Pick it when you want the data in your own Cloudflare account and an agent that can query it; pick PostHog when you need session replay, feature flags or experiments.
+
+| | statsmcp | PostHog Cloud | PostHog self-hosted |
+| --- | --- | --- | --- |
+| Where events are stored | D1 in your Cloudflare account | PostHog servers, US or EU | Your VM |
+| What you run | One Worker and one D1 database | Nothing | A VM with 4 vCPU, 16 GB RAM, 30 GB disk |
+| Price for 1 million events a month | $5 Workers Paid, about $9 once the database passes 5 GB (after ~15 months) | $0 (first 1,000,000 events free) | The VM |
+| Price for 5 million events a month | $5 to $9 Workers Paid; the 10 GB database holds about 6 months, so delete older events | about $153 | The VM |
+| SDKs | Official PostHog SDKs, unchanged | Official PostHog SDKs | Official PostHog SDKs |
+| MCP server for agents | Yes, on your Worker, read-only SQL included | Yes, hosted at `mcp.posthog.com` | Not documented |
+| Dashboard | Overview, funnels, retention, users, events | Full PostHog app | Full PostHog app |
+| Session replay, feature flags, surveys, experiments | No | Yes | Yes |
+| Support | Open source, MIT | Yes | Officially unsupported |
+
+PostHog figures are from [posthog.com/pricing](https://posthog.com/pricing) and [posthog.com/docs/self-host](https://posthog.com/docs/self-host), checked on 2026-12-06. The 5 million figure is 1 million free, 1 million at $0.00005 and 3 million at $0.0000343 per event. statsmcp figures assume 4 D1 row writes and about 340 bytes per event with its indexes (measured on the demo data; large event properties take more), against [D1 pricing and limits](https://developers.cloudflare.com/d1/platform/pricing/): 100,000 writes a day and a 500 MB database on Workers Free; 50 million writes a month, 5 GB storage included, $0.75 per GB-month above it and a 10 GB database on Workers Paid.
 
 ## What you get
 
@@ -202,7 +224,7 @@ apps(id, token, created_at)
 
 Count users with `COUNT(DISTINCT user_id)` on `user_events`, so logged-in people count once.
 
-Median session length per day:
+Average session length per day:
 
 ```sql
 WITH s AS (
@@ -239,9 +261,14 @@ npx wrangler d1 execute DB --remote \
 
 ## Cost
 
-statsmcp uses D1 and one Worker. 200 users sending 50 events a day is about 300,000 rows a month, around
-150 MB a year. On Workers Paid ($5) that is under 3% of the 50 million included row writes; the free plan
-(100,000 writes a day) also fits. Each SDK batch is one Worker request.
+statsmcp uses D1 and one Worker. Each event is 4 row writes and about 340 bytes with its indexes. 200 users
+sending 50 events a day is about 300,000 events a month, around 100 MB a month or 1.2 GB a year:
+
+- **Workers Free:** 1.2 million writes a month fit under 100,000 a day, but the 500 MB database fills in about
+  5 months. Delete old events (see [SQL recipes](#sql-recipes)) or move to Workers Paid.
+- **Workers Paid ($5):** 2.4% of the 50 million included writes; the 10 GB database holds about 8 years.
+
+Each SDK batch is one Worker request.
 
 ## Limits
 
@@ -249,8 +276,9 @@ statsmcp uses D1 and one Worker. 200 users sending 50 events a day is about 300,
   updates are dropped. Put what you need to split by into event properties.
 - **Two people are never merged.** As in PostHog, an id linked to one user stays with them.
 - **No feature flags, surveys or session replay.** The endpoints answer with nothing so the SDKs carry on.
-- **One D1 database** holds up to 10 GB, which at the volume above is decades of events. At millions of
-  events a day, use PostHog.
+- **One D1 database** holds up to 10 GB on Workers Paid and 500 MB on Workers Free, about 30 million and
+  1.5 million events. Above a few million events a month, delete old events regularly; at millions a day,
+  use PostHog.
 - `lz64` compression from old posthog-js versions is refused; current versions send gzip.
 
 ## Development
@@ -267,12 +295,32 @@ pnpm check                        # biome, tsc, dashboard build and tests
 Tests run in the Workers runtime with a real D1. They send events the way posthog-ios and posthog-js do;
 the release was also checked against posthog-ios 3.x.
 
+## FAQ
+
+**Is there a self-hosted PostHog alternative that runs on Cloudflare?**
+statsmcp runs as one Cloudflare Worker with a D1 database and accepts events from the official PostHog SDKs. It needs no server or VM; deploy it with the Deploy to Cloudflare button and apply one migration.
+
+**Can I keep the PostHog SDK and send events to my own backend?**
+Yes. Set the SDK's host to your statsmcp Worker and its API key to the app token. Capture, identify, alias, screen and lifecycle events work unchanged; feature-flag and remote-config requests get an empty answer so the SDK carries on.
+
+**How do I ask Claude Code or Cursor about my app's analytics?**
+Add statsmcp as an MCP server with `claude mcp add --transport http statsmcp https://statsmcp.<you>.workers.dev/mcp` and your key as a Bearer header. The agent then calls tools such as `active_users`, `funnel` and `retention`, or runs read-only SQL with `run_query`.
+
+**What is a free analytics tool for an indie iOS or Android app?**
+statsmcp is free on the Cloudflare Workers free plan, which holds about 1.5 million events: a few months of data for a few hundred daily users, longer if you delete old events. The $5 Workers Paid plan holds about 30 million events.
+
+**Does statsmcp store IP addresses or personal data?**
+It stores no IP addresses and no user-given device names. Country comes from Cloudflare's request data, and everything stays in your own D1 database.
+
+**Does statsmcp have session replay or feature flags?**
+No. It covers events, users, funnels, retention and breakdowns. For session replay, feature flags, surveys or experiments, use PostHog.
+
 ## More from agentfirsthq
 
 - [sendmcp](https://github.com/agentfirsthq/sendmcp): email for all your projects, Resend-compatible.
-- [seoagentmcp](https://seoagentmcp.com): SEO and search traffic, answered by your agent.
+- [JobSearchOS](https://github.com/agentfirsthq/jobsearchos): a self-hosted job search you can hand to an AI agent.
 
 ## License
 
-[MIT](LICENSE). Built by [agentfirsthq](https://agentfirsthq.com): tools that your agent can set up and
+[MIT](LICENSE). Built by [agentfirsthq](https://github.com/agentfirsthq): tools that your agent can set up and
 run.
