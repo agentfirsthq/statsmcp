@@ -1,43 +1,35 @@
-<h1 align="center">statsmcp</h1>
+# statsmcp
 
-<h3 align="center">Product analytics for your apps, on your own Cloudflare. Ask your agent, or open the dashboard.</h3>
+[![CI](https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml/badge.svg)](https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![PostHog SDK compatible](https://img.shields.io/badge/ingest-PostHog%20SDK-blue) ![MCP: 9 tools](https://img.shields.io/badge/MCP-9%20tools-blue)
 
-<p align="center">
-  A self-hosted PostHog alternative for small apps: keep the official PostHog SDKs, point them at one<br>
-  Cloudflare Worker, and ask Claude Code, Cursor or Codex about users, funnels and retention over MCP,<br>
-  or see them in the built-in dashboard.
-</p>
+**Product analytics for your apps, on your own Cloudflare.** Keep the official PostHog SDKs, point them at one Cloudflare Worker, and ask Claude Code, Cursor or Codex about users, funnels and retention over MCP, or open the built-in dashboard. One Worker, one D1 database.
 
-<p align="center">
-  <a href="https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml"><img src="https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/agentfirsthq/statsmcp?color=111111" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/ingest-PostHog--SDK--compatible-111111" alt="PostHog SDK compatible">
-  <img src="https://img.shields.io/badge/MCP-9%20tools-111111" alt="MCP server with 9 tools">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.webp">
+  <img src="docs/screenshots/overview-light.webp" alt="Overview: active, new and returning users, the main funnel with where people stopped, and what they do">
+</picture>
 
-<p align="center">
-  <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/agentfirsthq/statsmcp"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
-</p>
-
-<p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo-poster.png" alt="statsmcp dashboard: overview with funnel flow, drop-off breakdown and top events" width="900"></a><br>
-  <sub><a href="docs/demo.mp4">Watch the dashboard tour</a> (demo data, 2560×1440)</sub>
-</p>
-
-## Why statsmcp
-
-An indie app with a few hundred users needs the same answers as a big one: who comes back, where people
-drop off, which feature nobody uses. PostHog answers them well, but sends your users' events to a third
-party and comes with a product you have to learn. statsmcp keeps the part that matters for small apps:
-
-- **Your apps keep the PostHog SDK.** iOS, Android, React Native, Flutter, web and Node send to statsmcp
-  unchanged once their host points at your Worker. Moving back to PostHog is the same one-line change.
-- **Ask your agent, or look.** "How many people finished onboarding last week, and how many of them
-  came back?" Claude Code asks statsmcp over MCP and gets numbers. The dashboard on the same Worker shows
-  where people drop off and what each of them did.
+- **Your apps keep the PostHog SDK.** iOS, Android, React Native, Flutter, web and Node send to statsmcp unchanged once their host points at your Worker. Moving back to PostHog is the same one-line change.
+- **Ask your agent.** "How many people finished onboarding last week, and how many of them came back?" Claude Code asks statsmcp over MCP and gets numbers, not a link to a chart.
+- **Or look.** The dashboard on the same Worker shows where people drop off, who comes back and what each of them did.
 - **Your data stays in your account.** One D1 database, no IP addresses stored, nothing sent anywhere else.
-- **It costs nothing extra.** A few hundred users fit in the free plan; the $5 Workers Paid plan covers
-  tens of thousands.
+- **It costs nothing extra.** A few hundred users fit in the free plan; the $5 Workers Paid plan covers tens of thousands.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/agentfirsthq/statsmcp)
+
+An indie app with a few hundred users needs the same answers as a big one: who comes back, where people drop off, which feature nobody uses. PostHog answers them well, but sends your users' events to a third party and comes with a product you have to learn. statsmcp keeps the part that matters for small apps.
+
+## Contents
+
+- [What you get](#what-you-get)
+- [Dashboard](#dashboard)
+- [Deploy](#deploy)
+- [Connect your agent](#connect-your-agent)
+- [Send events from your app](#send-events-from-your-app)
+- [Ask your agent](#ask-your-agent)
+- [SQL recipes](#sql-recipes)
+- [Cost and limits](#cost)
+- [Development](#development)
 
 ## What you get
 
@@ -68,6 +60,27 @@ your browser and goes only to `/api` on your Worker.
 - **Users**: everyone active in the period, and each person's timeline by day and session.
 - **Events**: every event with its change, broken down by any property.
 - **Apps**: add an app and copy its token and SDK setup.
+
+![Funnels: conversion between steps, where the people who stopped went, and the split by version](docs/screenshots/funnels-light.webp)
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/retention-light.webp" alt="Weekly retention cohorts with the average per week"></td>
+    <td><img src="docs/screenshots/user-light.webp" alt="One user: device, version and country, and their events by day and session"></td>
+  </tr>
+  <tr>
+    <td align="center">Retention: who came back, week by week</td>
+    <td align="center">Users: what one person did, session by session</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/events-light.webp" alt="Events with change against the previous period, broken down by screen name"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Events: every event against the previous period, broken down by any property</td>
+  </tr>
+</table>
+
+The screenshots use demo data from `scripts/seed.ts`. There is also a [video tour of the dashboard](docs/demo.mp4).
 
 ## Deploy
 
