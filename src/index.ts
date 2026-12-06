@@ -1,3 +1,4 @@
+import { handleApi } from './api';
 import { appForToken } from './apps';
 import { insertRows, readPayload, tokenOf, toRows } from './ingest';
 import { HttpError } from './lib';
@@ -48,6 +49,7 @@ export default {
     const { pathname } = new URL(req.url);
     try {
       if (pathname === '/mcp') return await handleMcp(req, env);
+      if (pathname.startsWith('/api/')) return await handleApi(req, env);
       if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
       if (CAPTURE.test(pathname) && req.method === 'POST') return await capture(req, env);
       if (IGNORED.test(pathname)) return json({ status: 1 });
@@ -60,11 +62,6 @@ export default {
               hasFeatureFlags: false,
               supportedCompression: ['gzip'],
             });
-      if (pathname === '/' && req.method === 'GET')
-        return new Response(
-          `statsmcp ${env.VERSION}\nProduct analytics on your own Cloudflare: https://github.com/agentfirsthq/statsmcp\n`,
-          { headers: { 'content-type': 'text/plain; charset=utf-8' } },
-        );
       return json({ error: 'not_found' }, 404);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.name, message: e.message }, e.status);

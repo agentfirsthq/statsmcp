@@ -1,10 +1,11 @@
 <h1 align="center">statsmcp</h1>
 
-<h3 align="center">Product analytics for your apps, on your own Cloudflare. Ask your agent, not a dashboard.</h3>
+<h3 align="center">Product analytics for your apps, on your own Cloudflare. Ask your agent, or open the dashboard.</h3>
 
 <p align="center">
   A self-hosted PostHog alternative for small apps: keep the official PostHog SDKs, point them at one<br>
-  Cloudflare Worker, and ask Claude Code, Cursor or Codex about users, funnels and retention over MCP.
+  Cloudflare Worker, and ask Claude Code, Cursor or Codex about users, funnels and retention over MCP,<br>
+  or see them in the built-in dashboard.
 </p>
 
 <p align="center">
@@ -26,8 +27,9 @@ party and comes with a product you have to learn. statsmcp keeps the part that m
 
 - **Your apps keep the PostHog SDK.** iOS, Android, React Native, Flutter, web and Node send to statsmcp
   unchanged once their host points at your Worker. Moving back to PostHog is the same one-line change.
-- **Your agent is the dashboard.** "How many people finished onboarding last week, and how many of them
-  came back?" Claude Code asks statsmcp over MCP and gets numbers, not a chart to squint at.
+- **Ask your agent, or look.** "How many people finished onboarding last week, and how many of them
+  came back?" Claude Code asks statsmcp over MCP and gets numbers. The dashboard on the same Worker shows
+  where people drop off and what each of them did.
 - **Your data stays in your account.** One D1 database, no IP addresses stored, nothing sent anywhere else.
 - **It costs nothing extra.** A few hundred users fit in the free plan; the $5 Workers Paid plan covers
   tens of thousands.
@@ -47,6 +49,20 @@ party and comes with a product you have to learn. statsmcp keeps the part that m
 
 Every tool takes an optional `app`; with one app it can be left out. Days and weeks are in UTC, and
 weeks start on Monday.
+
+## Dashboard
+
+The same Worker serves a dashboard at its root URL. Sign in with `STATS_API_KEY`; the key stays in
+your browser and goes only to `/api` on your Worker.
+
+- **Overview**: active, new and returning users, sessions and events against the previous period; what
+  people do; who they are by version, OS, country and device.
+- **Funnels**: build one from your events, see where people drop and the last thing they did before
+  leaving, open any of them. Save the funnels you keep checking.
+- **Retention**: daily or weekly cohorts, optionally from one start event to one return event.
+- **Users**: everyone active in the period, and each person's timeline by day and session.
+- **Events**: every event with its change, broken down by any property.
+- **Apps**: add an app and copy its token and SDK setup.
 
 ## Deploy
 
@@ -225,7 +241,9 @@ statsmcp uses D1 and one Worker. 200 users sending 50 events a day is about 300,
 pnpm install
 cp .dev.vars.example .dev.vars   # set STATS_API_KEY
 pnpm dev                          # http://localhost:8787
-pnpm check                        # biome, tsc and tests
+pnpm dev:ui                       # dashboard with hot reload, http://localhost:5173
+node scripts/seed.ts              # 60 days of demo events for two apps
+pnpm check                        # biome, tsc, dashboard build and tests
 ```
 
 Tests run in the Workers runtime with a real D1. They send events the way posthog-ios and posthog-js do;

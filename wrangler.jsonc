@@ -12,6 +12,32 @@
       "migrations_dir": "migrations"
     }
   ],
+  // The dashboard (ui/, built to ui/dist). Paths the SDKs, MCP and the API use reach the Worker first.
+  "assets": {
+    "directory": "./ui/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/mcp",
+      "/batch",
+      "/batch/",
+      "/e",
+      "/e/",
+      "/capture",
+      "/capture/",
+      "/track",
+      "/track/",
+      "/i/v0/e",
+      "/i/v0/e/",
+      "/engage",
+      "/engage/",
+      "/flags",
+      "/flags/",
+      "/decide",
+      "/decide/",
+      "/array/*"
+    ]
+  },
   "vars": {
     "VERSION": "0.1.0"
   }
