@@ -25,3 +25,31 @@ CREATE TABLE events (
 
 CREATE INDEX events_app_ts ON events (app, ts);
 CREATE INDEX events_app_event_ts ON events (app, event, ts);
+
+-- Links an anonymous or alias distinct_id to the person it belongs to, from $identify and
+-- $create_alias events. An id is linked once; later events never move it to another person.
+CREATE TABLE identities (
+  app TEXT NOT NULL,
+  distinct_id TEXT NOT NULL,
+  person TEXT NOT NULL,
+  PRIMARY KEY (app, distinct_id)
+) WITHOUT ROWID;
+
+-- Events with user_id: the person for linked ids, otherwise the distinct_id itself.
+-- Every per-user count reads this view, so linking an id also merges its earlier events.
+CREATE VIEW user_events AS
+SELECT e.*, COALESCE(i.person, e.distinct_id) AS user_id
+FROM events e
+LEFT JOIN identities i ON i.app = e.app AND i.distinct_id = e.distinct_id;
+
+-- Funnels saved from the dashboard, so the questions you keep asking stay one click away.
+CREATE TABLE saved_funnels (
+  id TEXT PRIMARY KEY,
+  app TEXT NOT NULL,
+  name TEXT NOT NULL,
+  steps TEXT NOT NULL,          -- JSON array of event names
+  window_hours INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX saved_funnels_app ON saved_funnels (app, created_at);
