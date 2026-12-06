@@ -1,0 +1,2 @@
+# Bearer key for /mcp. Any long random string, e.g. `openssl rand -hex 32`.
+STATS_API_KEY=

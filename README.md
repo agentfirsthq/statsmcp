@@ -1,0 +1,242 @@
+<h1 align="center">statsmcp</h1>
+
+<h3 align="center">Product analytics for your apps, on your own Cloudflare. Ask your agent, not a dashboard.</h3>
+
+<p align="center">
+  A self-hosted PostHog alternative for small apps: keep the official PostHog SDKs, point them at one<br>
+  Cloudflare Worker, and ask Claude Code, Cursor or Codex about users, funnels and retention over MCP.
+</p>
+
+<p align="center">
+  <a href="https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml"><img src="https://github.com/agentfirsthq/statsmcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/agentfirsthq/statsmcp?color=111111" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/ingest-PostHog--SDK--compatible-111111" alt="PostHog SDK compatible">
+  <img src="https://img.shields.io/badge/MCP-9%20tools-111111" alt="MCP server with 9 tools">
+</p>
+
+<p align="center">
+  <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/agentfirsthq/statsmcp"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a>
+</p>
+
+## Why statsmcp
+
+An indie app with a few hundred users needs the same answers as a big one: who comes back, where people
+drop off, which feature nobody uses. PostHog answers them well, but sends your users' events to a third
+party and comes with a product you have to learn. statsmcp keeps the part that matters for small apps:
+
+- **Your apps keep the PostHog SDK.** iOS, Android, React Native, Flutter, web and Node send to statsmcp
+  unchanged once their host points at your Worker. Moving back to PostHog is the same one-line change.
+- **Your agent is the dashboard.** "How many people finished onboarding last week, and how many of them
+  came back?" Claude Code asks statsmcp over MCP and gets numbers, not a chart to squint at.
+- **Your data stays in your account.** One D1 database, no IP addresses stored, nothing sent anywhere else.
+- **It costs nothing extra.** A few hundred users fit in the free plan; the $5 Workers Paid plan covers
+  tens of thousands.
+
+## What you get
+
+| Question | Tool |
+| --- | --- |
+| Daily, weekly or monthly active users, and how many are new | `active_users` |
+| Which events happen most, and what changed since the previous period | `top_events` |
+| Split by app version, OS, device, country or any event property | `breakdown` |
+| How many users go from step A to B to C, within a time window | `funnel` |
+| Of the users who started in a given week, how many came back later | `retention` |
+| What exactly one user or one event did | `recent_events` |
+| Anything else, in SQL | `run_query` (read-only) |
+| Apps, their tokens and activity; adding an app | `list_apps`, `create_app` |
+
+Every tool takes an optional `app`; with one app it can be left out. Days and weeks are in UTC, and
+weeks start on Monday.
+
+## Deploy
+
+1. Click **Deploy to Cloudflare** above. It creates the Worker and the D1 database and asks for
+   `STATS_API_KEY`, the key your agent uses to read data. Make one with `openssl rand -hex 32`.
+2. Apply the database schema once:
+
+   ```bash
+   npx wrangler d1 migrations apply DB --remote
+   ```
+
+Or from a clone:
+
+```bash
+pnpm install
+npx wrangler d1 create statsmcp   # put the id into wrangler.jsonc
+npx wrangler secret put STATS_API_KEY
+pnpm run deploy                    # applies migrations, then deploys
+```
+
+## Connect your agent
+
+statsmcp speaks MCP over Streamable HTTP at `/mcp` with the key as a Bearer token.
+
+```bash
+claude mcp add --transport http statsmcp https://statsmcp.<you>.workers.dev/mcp \
+  --header "Authorization: Bearer $STATS_API_KEY"
+```
+
+For Cursor, Codex and other clients, use the same URL and `Authorization` header. Then ask your agent to
+create an app: `create_app` returns the token and host for the SDK.
+
+## Send events from your app
+
+Use the regular PostHog SDK with the app token as the API key and your Worker as the host. statsmcp
+answers feature-flag and remote-config requests with an empty set and stores no session recordings, so
+turn those off to save requests.
+
+**iOS** ([posthog-ios](https://github.com/PostHog/posthog-ios))
+
+```swift
+import PostHog
+
+let config = PostHogConfig(apiKey: "stm_...", host: "https://statsmcp.<you>.workers.dev")
+config.preloadFeatureFlags = false
+config.sessionReplay = false
+PostHogSDK.shared.setup(config)
+
+PostHogSDK.shared.capture("reader_opened", properties: ["mode": "paged"])
+PostHogSDK.shared.identify(account.id) // after login, if your app has accounts
+```
+
+**Android** ([posthog-android](https://github.com/PostHog/posthog-android))
+
+```kotlin
+val config = PostHogAndroidConfig(apiKey = "stm_...", host = "https://statsmcp.<you>.workers.dev").apply {
+    preloadFeatureFlags = false
+    sessionReplay = false
+}
+PostHogAndroid.setup(context, config)
+```
+
+**Web** ([posthog-js](https://github.com/PostHog/posthog-js))
+
+```js
+posthog.init('stm_...', {
+  api_host: 'https://statsmcp.<you>.workers.dev',
+  person_profiles: 'identified_only',
+  disable_session_recording: true,
+  disable_surveys: true,
+})
+```
+
+React Native, Flutter and Node take the same two values: the token and the host.
+
+### Users and identify
+
+Each install has an anonymous `distinct_id`. When your app calls `identify(userId)` after login, the SDK
+sends a `$identify` event and statsmcp links the anonymous id to that user, so their events before and
+after login, and on every device they log in from, count as one user in all tools. `alias()` links ids
+the same way. An id is linked once: a later `identify` to someone else does not move it.
+
+Keep `personProfiles` at its default (`identifiedOnly`) if you call `identify`: with `never` the SDK
+skips it. Apps without accounts can set `never`; each install is then one user.
+
+The SDKs already batch: mobile ones send every 20 events or 30 seconds in one gzip request, and statsmcp
+writes a whole batch in one database call. Retries are safe, because each event's `uuid` is stored once.
+
+### What is stored
+
+Each event becomes one row: app, event name, `distinct_id`, time, session, app version, OS and version,
+device model, country (from Cloudflare, not from the IP), SDK name, and the remaining properties as JSON.
+statsmcp drops the IP address, the device name the user gave their phone and SDK bookkeeping fields.
+Event times are corrected for the device clock using the SDK's `sent_at`, as PostHog does.
+
+Mobile SDKs also send lifecycle events (`Application Installed`, `Application Opened`,
+`Application Backgrounded`) and `$screen` when you track screens; they are useful for retention and can
+be turned off in the SDK config.
+
+## Ask your agent
+
+- "How many weekly active users did mangaki have over the last two months? How many were new?"
+- "Funnel: onboarding_completed, source_added, reader_opened, within one day. Where do people drop?"
+- "Weekly retention for users who started in the last eight weeks."
+- "Which app versions still send source_add_failed, and with which reason?"
+- "Compare reader_opened by mode for iOS 26 and iOS 27."
+
+## SQL recipes
+
+`run_query` and `wrangler d1 execute` read the same table:
+
+```sql
+events(uuid, app, event, distinct_id, ts, session_id, app_version, os, os_version,
+       device, country, lib, props)   -- ts: milliseconds UTC; props: JSON text
+user_events                           -- view: events plus user_id, the linked person or distinct_id
+identities(app, distinct_id, person)  -- links made by $identify and $create_alias
+apps(id, token, created_at)
+```
+
+Count users with `COUNT(DISTINCT user_id)` on `user_events`, so logged-in people count once.
+
+Median session length per day:
+
+```sql
+WITH s AS (
+  SELECT date(MIN(ts) / 1000, 'unixepoch') AS day, (MAX(ts) - MIN(ts)) / 60000.0 AS minutes
+  FROM events WHERE app = 'mangaki' AND session_id IS NOT NULL
+  GROUP BY session_id
+)
+SELECT day, COUNT(*) AS sessions, ROUND(AVG(minutes), 1) AS avg_minutes FROM s GROUP BY day ORDER BY day
+```
+
+Users who tried a feature once and never again:
+
+```sql
+SELECT COUNT(*) AS one_time_users FROM (
+  SELECT user_id FROM user_events WHERE app = 'mangaki' AND event = 'reader_opened'
+  GROUP BY user_id HAVING COUNT(*) = 1
+)
+```
+
+Values of an event property:
+
+```sql
+SELECT props ->> '$.reason' AS reason, COUNT(*) AS n
+FROM events WHERE app = 'mangaki' AND event = 'source_add_failed'
+GROUP BY reason ORDER BY n DESC
+```
+
+Delete events older than a year (writes are not allowed through MCP; run it yourself):
+
+```bash
+npx wrangler d1 execute DB --remote \
+  --command "DELETE FROM events WHERE ts < (unixepoch() - 365 * 86400) * 1000"
+```
+
+## Cost
+
+statsmcp uses D1 and one Worker. 200 users sending 50 events a day is about 300,000 rows a month, around
+150 MB a year. On Workers Paid ($5) that is under 3% of the 50 million included row writes; the free plan
+(100,000 writes a day) also fits. Each SDK batch is one Worker request.
+
+## Limits
+
+- **No person properties.** `identify()` links ids into one user, but `$set` properties and `/engage`
+  updates are dropped. Put what you need to split by into event properties.
+- **Two people are never merged.** As in PostHog, an id linked to one user stays with them.
+- **No feature flags, surveys or session replay.** The endpoints answer with nothing so the SDKs carry on.
+- **One D1 database** holds up to 10 GB, which at the volume above is decades of events. At millions of
+  events a day, use PostHog.
+- `lz64` compression from old posthog-js versions is refused; current versions send gzip.
+
+## Development
+
+```bash
+pnpm install
+cp .dev.vars.example .dev.vars   # set STATS_API_KEY
+pnpm dev                          # http://localhost:8787
+pnpm check                        # biome, tsc and tests
+```
+
+Tests run in the Workers runtime with a real D1. They send events the way posthog-ios and posthog-js do;
+the release was also checked against posthog-ios 3.x.
+
+## More from agentfirsthq
+
+- [sendmcp](https://github.com/agentfirsthq/sendmcp): email for all your projects, Resend-compatible.
+- [seoagentmcp](https://seoagentmcp.com): SEO and search traffic, answered by your agent.
+
+## License
+
+[MIT](LICENSE). Built by [agentfirsthq](https://agentfirsthq.com): tools that your agent can set up and
+run.

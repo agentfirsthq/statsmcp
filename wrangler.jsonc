@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "statsmcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "statsmcp",
+      // The Deploy button provisions the real database; locally any id works.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "VERSION": "0.1.0"
+  }
+  // Secret STATS_API_KEY (wrangler secret put STATS_API_KEY) guards /mcp. Ingestion uses per-app tokens.
+}
